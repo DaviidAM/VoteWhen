@@ -66,6 +66,11 @@ def run(base):
 
             # 3. Página de la encuesta pidiendo nombre
             page.goto(poll_url, wait_until="networkidle")
+            # AC-15: sin nombre en localStorage no se muestran las opciones.
+            assert page.is_hidden("#voting-step"), "voting-step debe estar oculto sin nombre"
+            assert page.query_selector_all("#options-list .option") == [], (
+                "no debe haber opciones antes de escribir el nombre"
+            )
             page.screenshot(path=f"{SHOTS}/{label}-3-pedir-nombre.png", full_page=True)
 
             # 4. Escribir nombre -> ver opciones
@@ -81,6 +86,11 @@ def run(base):
                 b.check()
             page.click("#submit-vote")
             page.wait_for_timeout(800)
+            # AC-16: los resultados se refrescan sin recargar la pagina.
+            assert "guardado" in (page.text_content("#vote-status") or ""), (
+                "el estado debe confirmar el voto guardado"
+            )
+            assert page.text_content("#total-voters") == "1", "debe verse 1 participante"
             page.screenshot(path=f"{SHOTS}/{label}-5-resultados.png", full_page=True)
 
             # 6. Segundo votante (contexto aparte: su propio localStorage)
