@@ -1,4 +1,4 @@
-"""Rutas de voto, edición de votos y borrado."""
+"""Rutas de voto, edición de votos, borrado y resultados."""
 
 from datetime import datetime, timezone
 
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Poll, Vote
-from app.routes.polls import poll_options
+from app.routes.polls import get_poll_or_404, poll_options
 from app.schemas import DeleteVote, VoteCreate
 
 router = APIRouter()
@@ -57,8 +57,42 @@ def delete_vote(poll_id: str, payload: DeleteVote, db: Session = Depends(get_db)
     return {"ok": True}
 
 
+@router.get("/api/polls/{poll_id}/results")
+def results(poll_id: str, db: Session = Depends(get_db)):
+    poll = get_poll_or_404(db, poll_id)
+    options = poll_options(db, poll_id)
+    votes = list(db.scalars(select(Vote).where(Vote.poll_id == poll_id)).all())
+
+    names_by_option: dict[int, list[str]] = {o.id: [] for o in options}
+    voters: set[str] = set()
+    for v in votes:
+        if v.option_id in names_by_option:
+            names_by_option[v.option_id].append(v.voter)
+        voters.add(v.voter)
+
+    return {
+        "poll": {
+            "id": poll.id,
+            "title": poll.title,
+            "weekdays": [int(w) for w in poll.weekdays.split(",") if w != ""],
+            "max_date": poll.max_date,
+        },
+        "options": [
+            {
+                "id": o.id,
+                "date": o.date,
+                "label": o.label,
+                "votes": len(names_by_option[o.id]),
+                "names": sorted(names_by_option[o.id]),
+            }
+            for o in options
+        ],
+        "total_voters": len(voters),
+    }
+
+
 def voter_votes(db: Session, poll_id: str, voter: str) -> set[int]:
-    """IDs de opción votados por `voter` (nombre ya normalizado)."""
+    """IDs de opción votados por `voter` (el nombre se normaliza aquí)."""
     stmt = select(Vote.option_id).where(
         Vote.poll_id == poll_id, Vote.voter == voter.strip().lower()
     )
