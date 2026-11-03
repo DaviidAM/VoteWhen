@@ -29,14 +29,16 @@ def _build_engine():
                 connect_args={"check_same_thread": False},
                 poolclass=StaticPool,
             )
-        return create_engine(url, connect_args={"check_same_thread": False}, timeout=5)
+        connect_args: dict[str, object] = {"check_same_thread": False}
+        if url.startswith("sqlite"):
+            connect_args["timeout"] = 5
+        return create_engine(url, connect_args=connect_args)
     data_dir = Path(os.environ.get("QUEDADAS_DATA_DIR", DEFAULT_DATA_DIR))
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / "quedadas.db"
     return create_engine(
         f"sqlite:///{db_path}",
-        connect_args={"check_same_thread": False},
-        timeout=5,
+        connect_args={"check_same_thread": False, "timeout": 5},
     )
 
 

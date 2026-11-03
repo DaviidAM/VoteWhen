@@ -83,8 +83,12 @@ def run(base):
             page.wait_for_timeout(800)
             page.screenshot(path=f"{SHOTS}/{label}-5-resultados.png", full_page=True)
 
-            # 6. Segundo votante para que se vean nombres
-            page2 = ctx.new_page()
+            # 6. Segundo votante (contexto aparte: su propio localStorage)
+            ctx2 = browser.new_context(
+                viewport={"width": viewport["width"], "height": viewport["height"]},
+                locale="es-ES",
+            )
+            page2 = ctx2.new_page()
             page2.goto(poll_url, wait_until="networkidle")
             page2.fill("#voter-name", "Beto")
             page2.click("#name-continue")
@@ -95,6 +99,7 @@ def run(base):
             page2.click("#submit-vote")
             page2.wait_for_timeout(800)
             page2.close()
+            ctx2.close()
 
             page.reload(wait_until="networkidle")
             page.wait_for_selector("#options-list .option", timeout=15000)
