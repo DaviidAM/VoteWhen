@@ -53,7 +53,6 @@ def poll(client):
 
 @pytest.fixture
 def options(db, poll):
-    from app.models import Option
 
     rows = db.query(Option).filter(Option.poll_id == poll["id"]).order_by(Option.date).all()
     return [o.id for o in rows]

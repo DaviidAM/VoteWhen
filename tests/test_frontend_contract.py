@@ -1,4 +1,30 @@
-"""Tarea 7 — la página de la encuesta renderiza título, nombre y controles de voto."""
+"""Tarea 8 — contrato del frontend: `/` tiene el formulario, `/p/{id}` tiene título y nombre."""
+
+
+def test_index_tiene_formulario(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    html = r.text
+    assert 'name="title"' in html
+    assert html.count('name="weekdays"') == 7
+    assert 'name="max_date"' in html
+
+
+def test_index_lunes_a_viernes_precargados(client):
+    html = client.get("/").text
+    assert html.count("checked") == 5
+
+
+def test_index_tiene_estilos_y_js(client):
+    html = client.get("/").text
+    assert "/static/app.css" in html
+    assert "/static/app.js" in html
+
+
+def test_static_css_servido(client):
+    r = client.get("/static/app.css")
+    assert r.status_code == 200
+    assert "#0A0A0F" in r.text
 
 
 def test_poll_page_muestra_titulo(client, poll):

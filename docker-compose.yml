@@ -1,0 +1,12 @@
+services:
+  quedadas:
+    build: .
+    container_name: quedadas
+    ports:
+      - "8520:8520"
+    volumes:
+      - quedadas_data:/root/.data/quedadas
+    restart: unless-stopped
+
+volumes:
+  quedadas_data:

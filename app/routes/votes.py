@@ -1,6 +1,6 @@
 """Rutas de voto, edición de votos, borrado y resultados."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select
@@ -15,7 +15,7 @@ router = APIRouter()
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _normalize(voter: str) -> str:
