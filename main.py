@@ -8,11 +8,13 @@ from fastapi.staticfiles import StaticFiles
 from app.db import BASE_DIR, engine
 from app.models import Base
 from app.routes.polls import router as polls_router
+from app.routes.votes import router as votes_router
 
 Base.metadata.create_all(engine)
 
 app = FastAPI(title="Quedadas", version="0.1.0")
 app.include_router(polls_router)
+app.include_router(votes_router)
 
 _static_dir = BASE_DIR / "static"
 _static_dir.mkdir(parents=True, exist_ok=True)
