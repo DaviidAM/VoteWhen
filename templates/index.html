@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Quedadas — ¿qué día quedamos?{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h1>¿Qué día quedamos?</h1>
+  <p class="muted">Crea una encuesta, comparte el link y que elija el día.</p>
+
+  <form id="create-form" class="form" autocomplete="off">
+    <label class="field">
+      <span class="label">Título de la encuesta</span>
+      <input type="text" id="title" name="title" maxlength="120"
+             placeholder="Quedada de la semana que viene" required>
+    </label>
+
+    <fieldset class="field">
+      <legend class="label">Días de la semana</legend>
+      <div class="weekdays" id="weekdays">
+        {% for d in [("Lun",0),("Mar",1),("Mié",2),("Jue",3),("Vie",4),("Sáb",5),("Dom",6)] %}
+        <label class="day">
+          <input type="checkbox" name="weekdays" value="{{ d[1] }}"
+                 {% if d[1] < 5 %}checked{% endif %}>
+          <span>{{ d[0] }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <label class="field">
+      <span class="label">Fecha máxima</span>
+      <input type="date" id="max_date" name="max_date" value="{{ default_max_date }}" required>
+    </label>
+
+    <div class="presets">
+      <button type="button" class="btn ghost" data-months="1">1 mes</button>
+      <button type="button" class="btn ghost" data-months="3">3 meses</button>
+      <button type="button" class="btn ghost" data-months="6">6 meses</button>
+    </div>
+
+    <button type="submit" class="btn primary">Crear encuesta</button>
+  </form>
+
+  <div id="create-result" class="result hidden">
+    <h2>¡Encuesta creada!</h2>
+    <p class="muted">Comparte este link con tus amigos:</p>
+    <div class="linkrow">
+      <input type="text" id="share-link" readonly>
+      <button type="button" class="btn" id="copy-link">Copiar link</button>
+    </div>
+    <p class="muted" id="create-meta"></p>
+  </div>
+
+  <p id="create-error" class="error hidden"></p>
+</section>
+{% endblock %}

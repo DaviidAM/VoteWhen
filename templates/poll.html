@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ poll.title }} — Quedadas{% endblock %}
+
+{% block content %}
+<section class="card" data-poll-id="{{ poll.id }}">
+  <h1 id="poll-title">{{ poll.title }}</h1>
+  <p class="muted">Tus respuestas se guardan con tu nombre (sin distinguir mayúsculas: "Ana" y "ana" son la misma persona).</p>
+
+  <div id="name-step" class="name-step">
+    <label class="field">
+      <span class="label">¿Cómo te llamas?</span>
+      <input type="text" id="voter-name" name="voter" maxlength="80"
+             placeholder="Tu nombre" autocomplete="off">
+    </label>
+    <button type="button" class="btn primary" id="name-continue">Continuar</button>
+    <p id="name-error" class="error hidden"></p>
+  </div>
+
+  <div id="voting-step" class="hidden">
+    <p class="muted">Votando como <strong id="current-voter"></strong>
+      <button type="button" class="linkbtn" id="change-name">cambiar</button>
+    </p>
+
+    <div id="options-list" class="options"></div>
+
+    <div class="actions">
+      <button type="button" class="btn primary" id="submit-vote">Enviar mi voto</button>
+      <button type="button" class="btn ghost" id="edit-vote">Cambiar mis respuestas</button>
+      <button type="button" class="btn danger" id="delete-vote">Quitar mi voto</button>
+    </div>
+    <p id="vote-status" class="muted"></p>
+  </div>
+
+  <section class="results hidden" id="results-section">
+    <h2>Resultados</h2>
+    <p class="muted"><span id="total-voters">0</span> participantes</p>
+    <div id="results-list"></div>
+  </section>
+</section>
+{% endblock %}
