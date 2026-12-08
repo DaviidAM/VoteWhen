@@ -1,6 +1,6 @@
 """App models: Poll, Option, Vote, Ballot."""
 
-from sqlalchemy import Integer, String, UniqueConstraint
+from sqlalchemy import Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -49,4 +49,7 @@ class Ballot(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     poll_id: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
     voter: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    emoji: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="", server_default=text("''")
+    )
     created_at: Mapped[str] = mapped_column(String(30), nullable=False)

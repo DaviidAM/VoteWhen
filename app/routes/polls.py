@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.dates import WEEKDAYS, format_date_label, generate_options
 from app.db import BASE_DIR, get_db
+from app.emojis import EMOJIS
 from app.ids import new_poll_id
 from app.models import Option, Poll
 from app.schemas import PollCreate
@@ -100,5 +101,6 @@ def poll_page(request: Request, poll_id: str, db: Session = Depends(get_db)):
             "weekday_labels": [WEEKDAYS[w] for w in weekdays],
             "start_label": format_date_label(date.fromisoformat(poll.start_date)),
             "end_label": format_date_label(date.fromisoformat(poll.end_date)),
+            "emojis": EMOJIS,
         },
     )

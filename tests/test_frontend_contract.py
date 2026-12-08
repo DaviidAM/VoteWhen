@@ -36,6 +36,9 @@ def test_poll_page_shows_title(client, poll):
     assert 'id="voter-name"' in html
     assert 'id="submit-vote"' in html
     assert 'id="copy-poll-link"' in html
+    assert 'id="selected-emoji"' in html
+    assert 'id="shuffle-emoji"' in html
+    assert "VOTEWHEN_EMOJIS" in html
     assert 'id="delete-vote"' not in html
     assert 'id="edit-vote"' not in html
 

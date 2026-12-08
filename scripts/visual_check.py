@@ -74,6 +74,8 @@ def run(base):
             assert page.query_selector_all("#options-list .option") == [], (
                 "there must be no options before entering a name"
             )
+            selected_emoji = (page.text_content("#selected-emoji") or "").strip()
+            assert selected_emoji, "an emoji must be selected when the poll URL opens"
             page.screenshot(path=f"{SHOTS}/{label}-3-enter-name.png", full_page=True)
 
             # 4. Enter name -> see options
@@ -96,6 +98,10 @@ def run(base):
                 "the ballot must be locked after voting"
             )
             assert page.text_content("#total-voters") == "1", "1 participant must be shown"
+            chips = page.query_selector_all("#options-list .voter-chip")
+            assert selected_emoji in [c.text_content() for c in chips], (
+                "the selected emoji must appear in the results"
+            )
             page.screenshot(path=f"{SHOTS}/{label}-5-results.png", full_page=True)
 
             # 6. Second voter (separate context: its own localStorage)
@@ -106,6 +112,9 @@ def run(base):
             )
             page2 = ctx2.new_page()
             page2.goto(poll_url, wait_until="networkidle")
+            assert (page2.text_content("#selected-emoji") or "").strip(), (
+                "the second voter must also get an emoji on page load"
+            )
             page2.fill("#voter-name", "Beto")
             page2.click("#name-continue")
             page2.wait_for_selector("#options-list .option", timeout=15000)

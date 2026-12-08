@@ -3,12 +3,16 @@
 (function () {
   "use strict";
 
-  var EMOJIS = [
+  var FALLBACK_EMOJIS = [
     "🦊", "🐼", "🐨", "🐯", "🦁", "🐸", "🐙", "🦄", "🐧", "🐢",
     "🦋", "🐝", "🐳", "🦉", "🐺", "🦝", "🐹", "🐰", "🐻", "🐮",
     "🐷", "🐔", "🦆", "🦅", "🦜", "🐬", "🦭", "🦔", "🦦", "🐿️",
     "🦌", "🐫", "🦒", "🦓", "🐘", "🦏", "🦍", "🐕", "🐈", "🦩"
   ];
+
+  var EMOJIS = (window.VOTEWHEN_EMOJIS && window.VOTEWHEN_EMOJIS.length)
+    ? window.VOTEWHEN_EMOJIS
+    : FALLBACK_EMOJIS;
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.from((root || document).querySelectorAll(sel)); }
@@ -37,6 +41,21 @@
   function badgeFor(name) {
     var h = hashName(name.toLowerCase());
     return { emoji: EMOJIS[h % EMOJIS.length], hue: h % 360 };
+  }
+
+  function randomIndex(length) {
+    if (window.crypto && window.crypto.getRandomValues) {
+      var buffer = new Uint32Array(1);
+      window.crypto.getRandomValues(buffer);
+      return buffer[0] % length;
+    }
+    return Math.floor(Math.random() * length);
+  }
+
+  function pickRandomEmoji(exclude) {
+    var pool = EMOJIS.filter(function (emoji) { return emoji !== exclude; });
+    var list = pool.length ? pool : EMOJIS;
+    return list[randomIndex(list.length)];
   }
 
   function errorMessage(data, status) {
@@ -172,6 +191,7 @@
 
     var pollId = card.dataset.pollId;
     var storageKey = "votewhen_voter_" + pollId;
+    var emojiKey = "votewhen_emoji_" + pollId;
 
     var nameStep = $("#name-step");
     var votingStep = $("#voting-step");
@@ -203,6 +223,31 @@
       voter = "";
     }
 
+    function currentEmoji() {
+      try { return (localStorage.getItem(emojiKey) || "").trim(); }
+      catch (e) { return ""; }
+    }
+
+    function setEmoji(emoji) {
+      var value = (emoji || "").trim();
+      if (!value) return;
+      try { localStorage.setItem(emojiKey, value); } catch (e) { /* ignore */ }
+      var el = $("#selected-emoji");
+      if (el) el.textContent = value;
+    }
+
+    function ensureEmoji() {
+      var emoji = currentEmoji();
+      if (!emoji) {
+        emoji = pickRandomEmoji();
+        setEmoji(emoji);
+      } else {
+        var el = $("#selected-emoji");
+        if (el) el.textContent = emoji;
+      }
+      return emoji;
+    }
+
     function isMine(name) {
       return normalize(name) === normalize(voter);
     }
@@ -213,6 +258,16 @@
         if ((o.names || []).some(isMine)) mine.add(o.id);
       });
       return mine;
+    }
+
+    function detectMyVoteEmoji(data) {
+      for (var i = 0; i < data.options.length; i += 1) {
+        var voters = data.options[i].voters || [];
+        for (var j = 0; j < voters.length; j += 1) {
+          if (isMine(voters[j].name)) return voters[j].emoji || "";
+        }
+      }
+      return "";
     }
 
     function renderOptions(options) {
@@ -281,23 +336,23 @@
       });
     }
 
-    function renderVoterChips(container, names) {
+    function renderVoterChips(container, voters) {
       container.innerHTML = "";
-      if (!names.length) {
+      if (!voters.length) {
         var empty = document.createElement("span");
         empty.className = "voter-chips__empty";
         empty.textContent = "No votes yet";
         container.appendChild(empty);
         return;
       }
-      names.forEach(function (name) {
-        var badge = badgeFor(name);
+      voters.forEach(function (voter) {
+        var badge = badgeFor(voter.name);
         var chip = document.createElement("span");
         chip.className = "voter-chip";
         chip.style.setProperty("--hue", badge.hue);
-        chip.textContent = badge.emoji;
-        chip.title = name;
-        chip.setAttribute("aria-label", name);
+        chip.textContent = voter.emoji || badge.emoji;
+        chip.title = voter.name;
+        chip.setAttribute("aria-label", voter.name);
         container.appendChild(chip);
       });
     }
@@ -336,12 +391,16 @@
           fill.style.width = pct + "%";
         }
 
+        var voters = o.voters || (o.names || []).map(function (name) {
+          return { name: name, emoji: badgeFor(name).emoji };
+        });
+
         var chips = $('[data-chips-for="' + o.id + '"]', optionsList);
-        if (chips) renderVoterChips(chips, o.names || []);
+        if (chips) renderVoterChips(chips, voters);
 
         var details = $('[data-details-for="' + o.id + '"]', optionsList);
         if (details) {
-          var names = o.names || [];
+          var names = voters.map(function (item) { return item.name; });
           details.classList.toggle("hidden", names.length === 0);
           renderVoterNames($(".voter-names", details), names);
         }
@@ -420,6 +479,8 @@
         renderOptions(data.options);
         applyResults(data);
         if (hasVoted) {
+          var storedEmoji = detectMyVoteEmoji(data);
+          if (storedEmoji) setEmoji(storedEmoji);
           lockBallot("This name has already voted. Your ballot is locked.", "warning");
         } else if (submitBtn) {
           submitBtn.classList.remove("hidden");
@@ -443,6 +504,15 @@
       if (submitBtn) submitBtn.classList.remove("hidden");
       var input = $("#voter-name");
       if (input) input.focus();
+    }
+
+    ensureEmoji();
+
+    var shuffleEmoji = $("#shuffle-emoji");
+    if (shuffleEmoji) {
+      shuffleEmoji.addEventListener("click", function () {
+        setEmoji(pickRandomEmoji(currentEmoji()));
+      });
     }
 
     // Saved name -> go straight to the ballot.
@@ -495,7 +565,7 @@
           await api("/api/polls/" + pollId + "/vote", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ voter: voter, option_ids: ids })
+            body: JSON.stringify({ voter: voter, option_ids: ids, emoji: ensureEmoji() })
           });
           myOptionIds = new Set(ids);
           lockBallot("Vote saved. This name has already voted.", "success");
@@ -506,6 +576,8 @@
             var data = await fetchResults();
             myOptionIds = detectMyVotes(data);
             applyResults(data);
+            var storedEmoji = detectMyVoteEmoji(data);
+            if (storedEmoji) setEmoji(storedEmoji);
             lockBallot("This name has already voted. Your ballot is locked.", "warning");
             setStatus("");
           } else {

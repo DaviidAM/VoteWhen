@@ -24,7 +24,15 @@
   <div id="name-step" class="name-step">
     <div>
       <h2>Join the poll</h2>
-      <p class="muted">Enter your name to see the dates and cast your vote.</p>
+      <p class="muted">We picked an emoji for you. Enter your name to see the dates and cast your vote.</p>
+    </div>
+    <div class="emoji-picker">
+      <span class="emoji-picker__emoji" id="selected-emoji" aria-hidden="true">{{ emojis[0] }}</span>
+      <div class="emoji-picker__copy">
+        <span class="label">Your emoji</span>
+        <p class="muted">This is how you'll appear in the results.</p>
+      </div>
+      <button type="button" class="btn btn--ghost btn--sm" id="shuffle-emoji">Shuffle</button>
     </div>
     <label class="field">
       <span class="label">Your name</span>
@@ -62,4 +70,5 @@
     </div>
   </div>
 </section>
+<script>window.VOTEWHEN_EMOJIS = {{ emojis | tojson }};</script>
 {% endblock %}

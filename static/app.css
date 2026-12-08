@@ -653,6 +653,44 @@ legend {
   align-self: flex-start;
 }
 
+.emoji-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.emoji-picker__emoji {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+  border-radius: 50%;
+  background: var(--primary-soft);
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.emoji-picker__copy {
+  flex: 1;
+  min-width: 120px;
+}
+
+.emoji-picker__copy .label {
+  display: block;
+  margin-bottom: 0.1rem;
+}
+
+.emoji-picker .btn {
+  align-self: center;
+}
+
 .voting-toolbar {
   display: flex;
   flex-wrap: wrap;

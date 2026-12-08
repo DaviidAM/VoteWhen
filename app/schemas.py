@@ -41,6 +41,7 @@ class PollCreate(BaseModel):
 class VoteCreate(BaseModel):
     voter: str = Field(min_length=1, max_length=80)
     option_ids: list[int] = Field(min_length=1)
+    emoji: str | None = Field(default=None, max_length=16)
 
     @field_validator("voter")
     @classmethod
@@ -49,3 +50,11 @@ class VoteCreate(BaseModel):
         if not v:
             raise ValueError("name is required")
         return v
+
+    @field_validator("emoji")
+    @classmethod
+    def _strip_emoji(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        return v or None

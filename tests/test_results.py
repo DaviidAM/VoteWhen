@@ -2,6 +2,8 @@
 
 import pytest
 
+from app.emojis import emoji_for_name
+
 
 @pytest.fixture
 def with_votes(client, poll, options):
@@ -27,9 +29,10 @@ def test_results_structure(client, poll):
     assert data["poll"]["end_date"] == poll["end_date"]
     assert data["total_voters"] == 0
     opt = data["options"][0]
-    assert set(opt) == {"id", "date", "label", "votes", "names"}
+    assert set(opt) == {"id", "date", "label", "votes", "names", "voters"}
     assert opt["votes"] == 0
     assert opt["names"] == []
+    assert opt["voters"] == []
 
 
 def test_results_votes_and_names(client, with_votes):
@@ -38,8 +41,15 @@ def test_results_votes_and_names(client, with_votes):
     opts = {o["id"]: o for o in data["options"]}
     assert opts[options[0]]["votes"] == 2
     assert opts[options[0]]["names"] == ["ana", "beto"]
+    assert opts[options[0]]["voters"] == [
+        {"name": "ana", "emoji": emoji_for_name("ana")},
+        {"name": "beto", "emoji": emoji_for_name("beto")},
+    ]
     assert opts[options[1]]["votes"] == 1
     assert opts[options[1]]["names"] == ["beto"]
+    assert opts[options[1]]["voters"] == [
+        {"name": "beto", "emoji": emoji_for_name("beto")}
+    ]
     assert data["total_voters"] == 2
 
 

@@ -11,6 +11,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.emojis import emoji_for_name
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 DEFAULT_DATA_DIR = Path.home() / ".data" / "votewhen"
@@ -74,10 +76,28 @@ def migrate_schema(engine) -> None:
             conn.exec_driver_sql("ALTER TABLE polls RENAME COLUMN max_date TO end_date")
 
         if "ballots" in tables:
-            conn.exec_driver_sql(
-                "INSERT OR IGNORE INTO ballots (poll_id, voter, created_at) "
-                "SELECT poll_id, voter, MIN(created_at) FROM votes GROUP BY poll_id, voter"
-            )
+            ballot_columns = {
+                row[1]
+                for row in conn.exec_driver_sql("PRAGMA table_info(ballots)").fetchall()
+            }
+            if "emoji" not in ballot_columns:
+                conn.exec_driver_sql(
+                    "ALTER TABLE ballots ADD COLUMN emoji VARCHAR(16) NOT NULL DEFAULT ''"
+                )
+            if "votes" in tables:
+                conn.exec_driver_sql(
+                    "INSERT OR IGNORE INTO ballots (poll_id, voter, emoji, created_at) "
+                    "SELECT poll_id, voter, '', MIN(created_at) FROM votes "
+                    "GROUP BY poll_id, voter"
+                )
+            rows = conn.exec_driver_sql(
+                "SELECT id, voter FROM ballots WHERE emoji IS NULL OR emoji = ''"
+            ).fetchall()
+            for ballot_id, voter in rows:
+                conn.exec_driver_sql(
+                    "UPDATE ballots SET emoji = ? WHERE id = ?",
+                    (emoji_for_name(voter), ballot_id),
+                )
 
 
 def get_db():

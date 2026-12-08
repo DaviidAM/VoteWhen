@@ -1,4 +1,5 @@
 
+from app.emojis import emoji_for_name
 from app.models import Ballot
 from tests.conftest import make_poll
 from tests.helpers import voters, votes_by_option
@@ -21,7 +22,30 @@ def test_vote_multiple_options(client, db, poll, options):
     assert vbo[options[0]] == ["ana"]
     assert vbo[options[1]] == ["ana"]
     assert voters(db, poll["id"]) == {"ana"}
-    assert db.query(Ballot).filter(Ballot.poll_id == poll["id"]).count() == 1
+    ballot = db.query(Ballot).filter(Ballot.poll_id == poll["id"]).one()
+    assert ballot.emoji == emoji_for_name("ana")
+
+
+def test_vote_stores_selected_emoji(client, db, poll, options):
+    r = client.post(
+        f"/api/polls/{poll['id']}/vote",
+        json={"voter": "Ana", "option_ids": [options[0]], "emoji": "🦊"},
+    )
+    assert r.status_code == 200
+    ballot = db.query(Ballot).filter(Ballot.poll_id == poll["id"]).one()
+    assert ballot.emoji == "🦊"
+
+    data = client.get(f"/api/polls/{poll['id']}/results").json()
+    assert data["options"][0]["voters"] == [{"name": "ana", "emoji": "🦊"}]
+
+
+def test_vote_defaults_emoji_from_name(client, db, poll, options):
+    client.post(
+        f"/api/polls/{poll['id']}/vote",
+        json={"voter": "Ana", "option_ids": [options[0]]},
+    )
+    ballot = db.query(Ballot).filter(Ballot.poll_id == poll["id"]).one()
+    assert ballot.emoji == emoji_for_name("ana")
 
 
 def test_duplicate_vote_rejected(client, db, poll, options):
