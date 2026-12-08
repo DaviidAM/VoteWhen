@@ -1,10 +1,18 @@
-def test_crear_encuesta(client):
+from datetime import date, timedelta
+
+from tests.conftest import make_poll
+
+
+def test_create_poll(client):
+    start_date = (date.today() + timedelta(days=1)).isoformat()
+    end_date = (date.today() + timedelta(days=30)).isoformat()
     r = client.post(
         "/api/polls",
         json={
-            "title": "Quedada del sábado",
+            "title": "Saturday hangout",
             "weekdays": [5, 6],
-            "max_date": "2026-12-15",
+            "start_date": start_date,
+            "end_date": end_date,
         },
     )
     assert r.status_code == 201, r.text
@@ -12,48 +20,104 @@ def test_crear_encuesta(client):
     assert len(data["id"]) == 10
     assert data["url"].endswith(f"/p/{data['id']}")
     assert data["option_count"] > 0
+    assert data["start_date"] == start_date
+    assert data["end_date"] == end_date
 
 
-def test_id_unico(client):
-    ids = {
-        client.post(
-            "/api/polls", json={"title": "t", "weekdays": [5], "max_date": "2026-12-15"}
-        ).json()["id"]
-        for _ in range(20)
-    }
+def test_unique_id(client):
+    ids = {make_poll(client, title="t")["id"] for _ in range(20)}
     assert len(ids) == 20
 
 
-def test_titulo_obligatorio(client):
+def test_title_required(client):
     r = client.post(
-        "/api/polls", json={"title": "  ", "weekdays": [5], "max_date": "2026-12-15"}
+        "/api/polls",
+        json={
+            "title": "  ",
+            "weekdays": [5],
+            "start_date": date.today().isoformat(),
+            "end_date": (date.today() + timedelta(days=30)).isoformat(),
+        },
     )
     assert r.status_code == 422
 
 
-def test_sin_dias_seleccionados(client):
+def test_no_days_selected(client):
     r = client.post(
-        "/api/polls", json={"title": "t", "weekdays": [], "max_date": "2026-12-15"}
+        "/api/polls",
+        json={
+            "title": "t",
+            "weekdays": [],
+            "start_date": date.today().isoformat(),
+            "end_date": (date.today() + timedelta(days=30)).isoformat(),
+        },
     )
     assert r.status_code == 422
 
 
-def test_max_date_no_pasado(client):
+def test_start_date_not_in_past(client):
     r = client.post(
-        "/api/polls", json={"title": "t", "weekdays": [5], "max_date": "2020-01-01"}
+        "/api/polls",
+        json={
+            "title": "t",
+            "weekdays": [5],
+            "start_date": "2020-01-01",
+            "end_date": (date.today() + timedelta(days=30)).isoformat(),
+        },
     )
     assert r.status_code == 422
 
 
-def test_max_date_muy_lejano(client):
+def test_end_date_before_start_date(client):
     r = client.post(
-        "/api/polls", json={"title": "t", "weekdays": [5], "max_date": "2099-01-01"}
+        "/api/polls",
+        json={
+            "title": "t",
+            "weekdays": [5],
+            "start_date": (date.today() + timedelta(days=10)).isoformat(),
+            "end_date": (date.today() + timedelta(days=5)).isoformat(),
+        },
     )
     assert r.status_code == 422
 
 
-def test_weekday_invalido(client):
+def test_range_too_far(client):
     r = client.post(
-        "/api/polls", json={"title": "t", "weekdays": [9], "max_date": "2026-12-15"}
+        "/api/polls",
+        json={
+            "title": "t",
+            "weekdays": [5],
+            "start_date": date.today().isoformat(),
+            "end_date": (date.today() + timedelta(days=366)).isoformat(),
+        },
     )
     assert r.status_code == 422
+
+
+def test_invalid_weekday(client):
+    r = client.post(
+        "/api/polls",
+        json={
+            "title": "t",
+            "weekdays": [9],
+            "start_date": date.today().isoformat(),
+            "end_date": (date.today() + timedelta(days=30)).isoformat(),
+        },
+    )
+    assert r.status_code == 422
+
+
+def test_options_stay_inside_the_range(client):
+    start = date.today() + timedelta(days=1)
+    end = date.today() + timedelta(days=10)
+    created = make_poll(
+        client,
+        weekdays=range(7),
+        start_date=start.isoformat(),
+        end_date=end.isoformat(),
+    )
+    data = client.get(f"/api/polls/{created['id']}/results").json()
+    dates = [o["date"] for o in data["options"]]
+    assert len(dates) == 10
+    assert dates[0] == start.isoformat()
+    assert dates[-1] == end.isoformat()

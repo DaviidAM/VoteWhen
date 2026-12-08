@@ -1,7 +1,14 @@
-/* Quedadas — JS vanilla, sin build step. */
+/* VoteWhen — vanilla JS, no build step. */
 
 (function () {
   "use strict";
+
+  var EMOJIS = [
+    "🦊", "🐼", "🐨", "🐯", "🦁", "🐸", "🐙", "🦄", "🐧", "🐢",
+    "🦋", "🐝", "🐳", "🦉", "🐺", "🦝", "🐹", "🐰", "🐻", "🐮",
+    "🐷", "🐔", "🦆", "🦅", "🦜", "🐬", "🦭", "🦔", "🦦", "🐿️",
+    "🦌", "🐫", "🦒", "🦓", "🐘", "🦏", "🦍", "🐕", "🐈", "🦩"
+  ];
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.from((root || document).querySelectorAll(sel)); }
@@ -11,54 +18,135 @@
     el.classList.toggle("hidden", !visible);
   }
 
-  async function api(url, options) {
-    const res = await fetch(url, options);
-    let data = null;
-    try { data = await res.json(); } catch (e) { data = null; }
-    if (!res.ok) {
-      const msg = (data && (data.detail || data.message)) || ("Error " + res.status);
-      throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+  function toISODate(d) {
+    var year = d.getFullYear();
+    var month = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return year + "-" + month + "-" + day;
+  }
+
+  function hashName(name) {
+    var h = 2166136261;
+    for (var i = 0; i < name.length; i += 1) {
+      h ^= name.charCodeAt(i);
+      h = Math.imul(h, 16777619);
     }
+    return h >>> 0;
+  }
+
+  function badgeFor(name) {
+    var h = hashName(name.toLowerCase());
+    return { emoji: EMOJIS[h % EMOJIS.length], hue: h % 360 };
+  }
+
+  function errorMessage(data, status) {
+    if (!data) return "Error " + status;
+    if (typeof data.detail === "string") return data.detail;
+    if (Array.isArray(data.detail) && data.detail.length) {
+      var first = data.detail[0];
+      var field = Array.isArray(first.loc) ? String(first.loc[first.loc.length - 1] || "") : "";
+      var msg = String(first.msg || "Invalid value").replace(/^Value error,\s*/i, "");
+      if (field && msg.toLowerCase().indexOf(field.toLowerCase()) === -1) {
+        return field + ": " + msg;
+      }
+      return msg;
+    }
+    if (typeof data.message === "string") return data.message;
+    return "Error " + status;
+  }
+
+  async function api(url, options) {
+    var res = await fetch(url, options);
+    var data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok) throw new Error(errorMessage(data, res.status));
     return data;
   }
 
-  /* ---------------- Página de creación ---------------- */
+  async function copyText(text, button, idleLabel) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      document.body.removeChild(area);
+    }
+    if (button) {
+      button.textContent = "Copied";
+      setTimeout(function () { button.textContent = idleLabel; }, 1500);
+    }
+  }
+
+  /* ---------------- Create page ---------------- */
 
   function initCreatePage() {
-    const form = $("#create-form");
+    var form = $("#create-form");
     if (!form) return;
+
+    var startInput = $("#start_date");
+    var endInput = $("#end_date");
+
+    function syncEndMinimum() {
+      if (!startInput || !endInput) return;
+      if (startInput.value) {
+        endInput.min = startInput.value;
+        if (endInput.value && endInput.value < startInput.value) {
+          endInput.value = startInput.value;
+        }
+      }
+    }
+
+    if (startInput && endInput) {
+      startInput.addEventListener("change", syncEndMinimum);
+      syncEndMinimum();
+    }
 
     $$(".presets .btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        const months = parseInt(btn.dataset.months, 10);
-        const d = new Date();
-        d.setMonth(d.getMonth() + months);
-        const max = $("#max_date");
-        if (max) max.value = d.toISOString().slice(0, 10);
+        var months = parseInt(btn.dataset.months, 10);
+        var base = startInput && startInput.value
+          ? new Date(startInput.value + "T00:00:00")
+          : new Date();
+        base.setMonth(base.getMonth() + months);
+        if (endInput) {
+          endInput.value = toISODate(base);
+          syncEndMinimum();
+        }
       });
     });
 
     form.addEventListener("submit", async function (ev) {
       ev.preventDefault();
-      const errorEl = $("#create-error");
+      var errorEl = $("#create-error");
       show(errorEl, false);
-      const weekdays = $$("input[name=weekdays]:checked").map(function (i) { return parseInt(i.value, 10); });
-      const body = {
+      var weekdays = $$("input[name=weekdays]:checked").map(function (i) {
+        return parseInt(i.value, 10);
+      });
+      var body = {
         title: $("#title").value.trim(),
         weekdays: weekdays,
-        max_date: $("#max_date").value
+        start_date: startInput ? startInput.value : "",
+        end_date: endInput ? endInput.value : ""
       };
       try {
-        const data = await api("/api/polls", {
+        var data = await api("/api/polls", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body)
         });
-        const link = window.location.origin + data.url;
-        const linkInput = $("#share-link");
+        var link = window.location.origin + data.url;
+        var linkInput = $("#share-link");
         if (linkInput) linkInput.value = link;
-        const meta = $("#create-meta");
-        if (meta) meta.textContent = data.option_count + " opciones generadas. ID: " + data.id;
+        var meta = $("#create-meta");
+        if (meta) {
+          meta.textContent = data.option_count + " date options generated · ID " + data.id;
+        }
         show($("#create-result"), true);
         form.classList.add("hidden");
       } catch (err) {
@@ -67,41 +155,38 @@
       }
     });
 
-    const copy = $("#copy-link");
+    var copy = $("#copy-link");
     if (copy) {
-      copy.addEventListener("click", async function () {
-        const input = $("#share-link");
-        if (!input) return;
-        try {
-          await navigator.clipboard.writeText(input.value);
-        } catch (e) {
-          input.select();
-          document.execCommand("copy");
-        }
-        copy.textContent = "Copiado";
-        setTimeout(function () { copy.textContent = "Copiar link"; }, 1500);
+      copy.addEventListener("click", function () {
+        var input = $("#share-link");
+        if (input) copyText(input.value, copy, "Copy link");
       });
     }
   }
 
-  /* ---------------- Página de la encuesta ---------------- */
+  /* ---------------- Poll page ---------------- */
 
   function initPollPage() {
-    const card = $(".card[data-poll-id]");
+    var card = $(".card[data-poll-id]");
     if (!card) return;
 
-    const pollId = card.dataset.pollId;
-    const storageKey = "quedadas_voter_" + pollId;
+    var pollId = card.dataset.pollId;
+    var storageKey = "votewhen_voter_" + pollId;
 
-    const nameStep = $("#name-step");
-    const votingStep = $("#voting-step");
-    const resultsSection = $("#results-section");
-    const optionsList = $("#options-list");
-    const statusEl = $("#vote-status");
-    const nameError = $("#name-error");
+    var nameStep = $("#name-step");
+    var votingStep = $("#voting-step");
+    var optionsList = $("#options-list");
+    var statusEl = $("#vote-status");
+    var nameError = $("#name-error");
+    var noticeEl = $("#vote-notice");
+    var submitBtn = $("#submit-vote");
 
-    let voter = "";
-    let myOptionIds = new Set();
+    var voter = "";
+    var hasVoted = false;
+    var myOptionIds = new Set();
+    var refreshTimer = null;
+
+    function normalize(name) { return (name || "").trim().toLowerCase(); }
 
     function currentVoter() {
       try { return (localStorage.getItem(storageKey) || "").trim(); }
@@ -118,94 +203,160 @@
       voter = "";
     }
 
+    function isMine(name) {
+      return normalize(name) === normalize(voter);
+    }
+
+    function detectMyVotes(data) {
+      var mine = new Set();
+      data.options.forEach(function (o) {
+        if ((o.names || []).some(isMine)) mine.add(o.id);
+      });
+      return mine;
+    }
+
     function renderOptions(options) {
       optionsList.innerHTML = "";
-      options.forEach(function (o) {
-        const label = document.createElement("label");
-        label.className = "option";
-        label.dataset.optionId = o.id;
+      if (!options.length) {
+        var empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = "No dates are available for this poll.";
+        optionsList.appendChild(empty);
+        return;
+      }
 
-        const cb = document.createElement("input");
+      options.forEach(function (o) {
+        var row = document.createElement("div");
+        row.className = "option";
+        row.dataset.optionId = o.id;
+
+        var main = document.createElement("label");
+        main.className = "option__main";
+
+        var cb = document.createElement("input");
         cb.type = "checkbox";
         cb.name = "option";
         cb.value = String(o.id);
         cb.checked = myOptionIds.has(o.id);
+        cb.disabled = hasVoted;
 
-        const text = document.createElement("span");
-        text.className = "option-label";
-        text.textContent = o.label;
+        var label = document.createElement("span");
+        label.className = "option__label";
+        label.textContent = o.label;
 
-        const badge = document.createElement("span");
-        badge.className = "badge";
-        badge.dataset.votesFor = o.id;
-        badge.textContent = o.votes;
+        var count = document.createElement("span");
+        count.className = "option__count";
+        count.dataset.votesFor = o.id;
+        count.textContent = o.votes;
 
-        label.appendChild(cb);
-        label.appendChild(text);
-        label.appendChild(badge);
-        optionsList.appendChild(label);
-      });
-    }
+        main.appendChild(cb);
+        main.appendChild(label);
+        main.appendChild(count);
 
-    function renderResults(data) {
-      const list = $("#results-list");
-      const total = $("#total-voters");
-      if (total) total.textContent = data.total_voters;
-      list.innerHTML = "";
-      const maxVotes = data.options.reduce(function (m, o) { return Math.max(m, o.votes); }, 0);
-      data.options.forEach(function (o) {
-        const row = document.createElement("div");
-        row.className = "result-row";
-
-        const head = document.createElement("div");
-        head.className = "result-head";
-        const left = document.createElement("span");
-        left.textContent = o.label;
-        const right = document.createElement("span");
-        right.textContent = o.votes + (o.votes === 1 ? " voto" : " votos");
-        head.appendChild(left);
-        head.appendChild(right);
-
-        const bar = document.createElement("div");
-        bar.className = "bar";
-        const fill = document.createElement("span");
-        const pct = maxVotes > 0 ? Math.round((o.votes / maxVotes) * 100) : 0;
-        fill.style.width = pct + "%";
+        var bar = document.createElement("div");
+        bar.className = "option__bar";
+        var fill = document.createElement("span");
+        fill.dataset.barFor = o.id;
         bar.appendChild(fill);
 
-        row.appendChild(head);
-        row.appendChild(bar);
+        var chips = document.createElement("div");
+        chips.className = "voter-chips";
+        chips.dataset.chipsFor = o.id;
 
-        if (o.names.length) {
-          const names = document.createElement("div");
-          names.className = "names";
-          names.textContent = o.names.join(", ");
-          row.appendChild(names);
-        }
-        list.appendChild(row);
+        var details = document.createElement("details");
+        details.className = "voter-details";
+        details.dataset.detailsFor = o.id;
+        var summary = document.createElement("summary");
+        summary.textContent = "Who voted?";
+        var names = document.createElement("ul");
+        names.className = "voter-names";
+        details.appendChild(summary);
+        details.appendChild(names);
+
+        row.appendChild(main);
+        row.appendChild(bar);
+        row.appendChild(chips);
+        row.appendChild(details);
+        optionsList.appendChild(row);
       });
     }
 
-    async function refreshResults() {
-      const data = await api("/api/polls/" + pollId + "/results");
-      // Los votos del votante actual (por nombre, case-insensitive).
-      const mine = new Set();
-      const me = voter.toLowerCase();
+    function renderVoterChips(container, names) {
+      container.innerHTML = "";
+      if (!names.length) {
+        var empty = document.createElement("span");
+        empty.className = "voter-chips__empty";
+        empty.textContent = "No votes yet";
+        container.appendChild(empty);
+        return;
+      }
+      names.forEach(function (name) {
+        var badge = badgeFor(name);
+        var chip = document.createElement("span");
+        chip.className = "voter-chip";
+        chip.style.setProperty("--hue", badge.hue);
+        chip.textContent = badge.emoji;
+        chip.title = name;
+        chip.setAttribute("aria-label", name);
+        container.appendChild(chip);
+      });
+    }
+
+    function renderVoterNames(list, names) {
+      list.innerHTML = "";
+      if (!names.length) {
+        var empty = document.createElement("li");
+        empty.className = "muted";
+        empty.textContent = "No votes yet";
+        list.appendChild(empty);
+        return;
+      }
+      names.forEach(function (name) {
+        var li = document.createElement("li");
+        li.textContent = name;
+        list.appendChild(li);
+      });
+    }
+
+    function applyResults(data) {
+      var total = $("#total-voters");
+      if (total) total.textContent = data.total_voters;
+
+      var maxVotes = data.options.reduce(function (m, o) {
+        return Math.max(m, o.votes);
+      }, 0);
+
       data.options.forEach(function (o) {
-        if ((o.names || []).some(function (n) { return n.toLowerCase() === me; })) {
-          mine.add(o.id);
+        var count = $('[data-votes-for="' + o.id + '"]', optionsList);
+        if (count) count.textContent = o.votes;
+
+        var fill = $('[data-bar-for="' + o.id + '"]', optionsList);
+        if (fill) {
+          var pct = maxVotes > 0 ? Math.round((o.votes / maxVotes) * 100) : 0;
+          fill.style.width = pct + "%";
+        }
+
+        var chips = $('[data-chips-for="' + o.id + '"]', optionsList);
+        if (chips) renderVoterChips(chips, o.names || []);
+
+        var details = $('[data-details-for="' + o.id + '"]', optionsList);
+        if (details) {
+          var names = o.names || [];
+          details.classList.toggle("hidden", names.length === 0);
+          renderVoterNames($(".voter-names", details), names);
         }
       });
-      if (myOptionIds.size === 0) {
-        myOptionIds = mine;
-      }
-      renderOptions(data.options);
-      renderResults(data);
-      return data;
     }
 
     function setStatus(msg) {
       if (statusEl) statusEl.textContent = msg || "";
+    }
+
+    function setNotice(msg, type) {
+      if (!noticeEl) return;
+      noticeEl.className = "notice" + (type ? " notice--" + type : "");
+      noticeEl.textContent = msg;
+      show(noticeEl, Boolean(msg));
     }
 
     function markMine() {
@@ -214,89 +365,170 @@
       });
     }
 
-    function enterVoting(name) {
+    function lockBallot(message, type) {
+      hasVoted = true;
+      $$("#options-list input[type=checkbox]").forEach(function (cb) {
+        cb.disabled = true;
+      });
+      markMine();
+      if (submitBtn) submitBtn.classList.add("hidden");
+      setNotice(message, type || "warning");
+    }
+
+    async function fetchResults() {
+      return api("/api/polls/" + pollId + "/results", { cache: "no-store" });
+    }
+
+    async function refreshResults() {
+      var data = await fetchResults();
+      applyResults(data);
+      return data;
+    }
+
+    function stopPolling() {
+      if (refreshTimer) {
+        clearInterval(refreshTimer);
+        refreshTimer = null;
+      }
+    }
+
+    function startPolling() {
+      stopPolling();
+      refreshTimer = setInterval(function () {
+        if (document.visibilityState === "visible") {
+          refreshResults().catch(function () { /* ignore transient errors */ });
+        }
+      }, 3000);
+    }
+
+    async function enterVoting(name) {
       setVoter(name);
-      const label = $("#current-voter");
+      var label = $("#current-voter");
       if (label) label.textContent = voter;
       show(nameStep, false);
       show(votingStep, true);
-      show(resultsSection, true);
-      refreshResults().then(function () { markMine(); }).catch(function () {});
+      setStatus("");
+      setNotice("", "");
+
+      hasVoted = false;
+      myOptionIds = new Set();
+
+      try {
+        var data = await fetchResults();
+        myOptionIds = detectMyVotes(data);
+        hasVoted = myOptionIds.size > 0;
+        renderOptions(data.options);
+        applyResults(data);
+        if (hasVoted) {
+          lockBallot("This name has already voted. Your ballot is locked.", "warning");
+        } else if (submitBtn) {
+          submitBtn.classList.remove("hidden");
+        }
+        startPolling();
+      } catch (err) {
+        setStatus("Could not load the poll: " + err.message);
+      }
     }
 
     function leaveVoting() {
+      stopPolling();
       clearVoter();
+      hasVoted = false;
       myOptionIds = new Set();
+      optionsList.innerHTML = "";
       show(nameStep, true);
       show(votingStep, false);
-      show(resultsSection, false);
       setStatus("");
+      setNotice("", "");
+      if (submitBtn) submitBtn.classList.remove("hidden");
+      var input = $("#voter-name");
+      if (input) input.focus();
     }
 
-    // Nombre guardado -> entrar directamente a votar.
-    const saved = currentVoter();
+    // Saved name -> go straight to the ballot.
+    var saved = currentVoter();
     if (saved) {
       enterVoting(saved);
     } else {
       show(nameStep, true);
     }
 
-    $("#name-continue").addEventListener("click", function () {
-      const input = $("#voter-name");
-      const name = (input.value || "").trim();
-      if (!name) {
-        nameError.textContent = "Escribe tu nombre para continuar";
-        show(nameError, true);
-        return;
+    var nameContinue = $("#name-continue");
+    if (nameContinue) {
+      nameContinue.addEventListener("click", function () {
+        var input = $("#voter-name");
+        var name = (input.value || "").trim();
+        if (!name) {
+          nameError.textContent = "Enter your name to continue.";
+          show(nameError, true);
+          return;
+        }
+        show(nameError, false);
+        enterVoting(name);
+      });
+    }
+
+    var nameInput = $("#voter-name");
+    if (nameInput) {
+      nameInput.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          if (nameContinue) nameContinue.click();
+        }
+      });
+    }
+
+    var changeName = $("#change-name");
+    if (changeName) {
+      changeName.addEventListener("click", leaveVoting);
+    }
+
+    if (submitBtn) {
+      submitBtn.addEventListener("click", async function () {
+        var ids = $$("#options-list input[type=checkbox]:checked")
+          .map(function (cb) { return parseInt(cb.value, 10); });
+        if (!ids.length) {
+          setStatus("Select at least one date before submitting.");
+          return;
+        }
+        try {
+          await api("/api/polls/" + pollId + "/vote", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ voter: voter, option_ids: ids })
+          });
+          myOptionIds = new Set(ids);
+          lockBallot("Vote saved. This name has already voted.", "success");
+          setStatus("Vote saved. Thanks!");
+          await refreshResults();
+        } catch (err) {
+          if (err.message && err.message.toLowerCase().indexOf("already voted") !== -1) {
+            var data = await fetchResults();
+            myOptionIds = detectMyVotes(data);
+            applyResults(data);
+            lockBallot("This name has already voted. Your ballot is locked.", "warning");
+            setStatus("");
+          } else {
+            setStatus("Could not save vote: " + err.message);
+          }
+        }
+      });
+    }
+
+    var copyPoll = $("#copy-poll-link");
+    if (copyPoll) {
+      copyPoll.addEventListener("click", function () {
+        copyText(window.location.href, copyPoll, "Copy link");
+      });
+    }
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible" && voter) {
+        refreshResults().catch(function () { /* ignore */ });
       }
-      show(nameError, false);
-      enterVoting(name);
     });
 
-    $("#change-name").addEventListener("click", function () {
-      leaveVoting();
-      $("#voter-name").focus();
-    });
-
-    $("#submit-vote").addEventListener("click", async function () {
-      const ids = $$("#options-list input[type=checkbox]:checked")
-        .map(function (cb) { return parseInt(cb.value, 10); });
-      try {
-        await api("/api/polls/" + pollId + "/vote", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ voter: voter, option_ids: ids })
-        });
-        myOptionIds = new Set(ids);
-        setStatus("Voto guardado. ¡Gracias!");
-        await refreshResults();
-        markMine();
-      } catch (err) {
-        setStatus("No se pudo guardar el voto: " + err.message);
-      }
-    });
-
-    $("#edit-vote").addEventListener("click", function () {
-      myOptionIds = new Set();
-      markMine();
-      setStatus("Elige de nuevo tus opciones y pulsa «Enviar mi voto».");
-    });
-
-    $("#delete-vote").addEventListener("click", async function () {
-      try {
-        await api("/api/polls/" + pollId + "/delete-vote", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ voter: voter })
-        });
-        myOptionIds = new Set();
-        markMine();
-        setStatus("Voto eliminado.");
-        await refreshResults();
-      } catch (err) {
-        setStatus("No se pudo eliminar el voto: " + err.message);
-      }
-    });
+    window.addEventListener("beforeunload", stopPolling);
   }
 
   document.addEventListener("DOMContentLoaded", function () {

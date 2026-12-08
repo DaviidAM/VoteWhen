@@ -1,93 +1,89 @@
-"""Tarea 8 — flujo end-to-end: crear -> ver -> votar -> resultados -> editar -> borrar."""
+"""End-to-end flow: create -> view -> vote -> results -> duplicate rejected."""
 
 from datetime import date, timedelta
 
 
-def test_flujo_completo(client):
-    # 1. Crear
-    max_date = (date.today() + timedelta(days=30)).isoformat()
+def _dates(days=30):
+    start = date.today()
+    end = start + timedelta(days=days)
+    return start.isoformat(), end.isoformat()
+
+
+def test_full_flow(client):
+    start_date, end_date = _dates()
     r = client.post(
         "/api/polls",
-        json={"title": "Quedada E2E", "weekdays": [5, 6], "max_date": max_date},
+        json={
+            "title": "E2E hangout",
+            "weekdays": [5, 6],
+            "start_date": start_date,
+            "end_date": end_date,
+        },
     )
     assert r.status_code == 201
     created = r.json()
     poll_id = created["id"]
     assert created["url"] == f"/p/{poll_id}"
     assert created["option_count"] > 0
+    assert created["start_date"] == start_date
+    assert created["end_date"] == end_date
 
-    # 2. Ver la página
     page = client.get(f"/p/{poll_id}")
     assert page.status_code == 200
-    assert "Quedada E2E" in page.text
+    assert "E2E hangout" in page.text
 
-    # 3. Votar
     res = client.get(f"/api/polls/{poll_id}/results").json()
     oids = [o["id"] for o in res["options"]]
     assert len(oids) == created["option_count"]
+
     v = client.post(
         f"/api/polls/{poll_id}/vote",
         json={"voter": "Ana", "option_ids": [oids[0], oids[1]]},
     )
     assert v.status_code == 200
 
-    # 4. Resultados
     res = client.get(f"/api/polls/{poll_id}/results").json()
     assert res["total_voters"] == 1
     assert res["options"][0]["votes"] == 1
     assert res["options"][1]["votes"] == 1
-    assert res["poll"]["title"] == "Quedada E2E"
+    assert res["poll"]["title"] == "E2E hangout"
+    assert res["poll"]["start_date"] == start_date
+    assert res["poll"]["end_date"] == end_date
 
-    # 5. Editar (re-votar con el mismo nombre)
+    # A second ballot from the same name is rejected.
+    duplicate = client.post(
+        f"/api/polls/{poll_id}/vote",
+        json={"voter": "ana", "option_ids": [oids[2]]},
+    )
+    assert duplicate.status_code == 409
+
+    res = client.get(f"/api/polls/{poll_id}/results").json()
+    assert res["total_voters"] == 1
+    assert res["options"][2]["votes"] == 0
+
+    # A different name can still vote.
     v = client.post(
         f"/api/polls/{poll_id}/vote",
-        json={"voter": "ana", "option_ids": [oids[0]]},
+        json={"voter": "Beto", "option_ids": [oids[0]]},
     )
     assert v.status_code == 200
-    res = client.get(f"/api/polls/{poll_id}/results").json()
-    assert res["options"][0]["votes"] == 1
-    assert res["options"][1]["votes"] == 0
-    assert res["total_voters"] == 1
-
-    # 6. Borrar el voto
-    v = client.post(f"/api/polls/{poll_id}/delete-vote", json={"voter": "Ana"})
-    assert v.status_code == 200
-    res = client.get(f"/api/polls/{poll_id}/results").json()
-    assert res["options"][0]["votes"] == 0
-    assert res["total_voters"] == 0
-
-
-def test_flujo_con_dos_participantes(client):
-    max_date = (date.today() + timedelta(days=30)).isoformat()
-    poll_id = client.post(
-        "/api/polls",
-        json={"title": "Dos", "weekdays": [5, 6], "max_date": max_date},
-    ).json()["id"]
-    res = client.get(f"/api/polls/{poll_id}/results").json()
-    oids = [o["id"] for o in res["options"]]
-
-    client.post(
-        f"/api/polls/{poll_id}/vote", json={"voter": "Ana", "option_ids": [oids[0]]}
-    )
-    client.post(
-        f"/api/polls/{poll_id}/vote", json={"voter": "Beto", "option_ids": [oids[0], oids[2]]}
-    )
-
     res = client.get(f"/api/polls/{poll_id}/results").json()
     assert res["total_voters"] == 2
     assert res["options"][0]["votes"] == 2
-    assert res["options"][0]["names"] == ["ana", "beto"]
-    assert res["options"][2]["votes"] == 1
 
 
-def test_option_count_refleja_el_rango(client):
-    max_date = (date.today() + timedelta(days=30)).isoformat()
+def test_option_count_reflects_range(client):
+    start_date, end_date = _dates()
     created = client.post(
         "/api/polls",
-        json={"title": "T", "weekdays": [5, 6], "max_date": max_date},
+        json={
+            "title": "T",
+            "weekdays": [5, 6],
+            "start_date": start_date,
+            "end_date": end_date,
+        },
     ).json()
     res = client.get(f"/api/polls/{created['id']}/results").json()
-    fechas = [o["date"] for o in res["options"]]
-    assert len(fechas) == created["option_count"]
-    assert all(f >= date.today().isoformat() for f in fechas)
-    assert all(f <= max_date for f in fechas)
+    dates = [o["date"] for o in res["options"]]
+    assert len(dates) == created["option_count"]
+    assert all(start_date <= f <= end_date for f in dates)

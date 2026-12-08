@@ -1,8 +1,8 @@
-"""Generación de IDs de encuesta cortos y URL-safe."""
+"""Generate short, URL-safe poll IDs."""
 
 import secrets
 
-ALPHABET = "abcdefghijkmnopqrstuvwxyz23456789"  # sin l/1/0/o -> sin confusiones
+ALPHABET = "abcdefghijkmnopqrstuvwxyz23456789"  # no l/1/0/o -> no confusion
 
 
 def new_poll_id(n: int = 10) -> str:

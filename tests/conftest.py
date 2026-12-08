@@ -1,14 +1,15 @@
-"""Fixtures: BD SQLite en memoria + cliente de test."""
+"""Fixtures: in-memory SQLite database + test client."""
 
 import os
+from datetime import date, timedelta
 
-os.environ["QUEDADAS_DB_URL"] = "sqlite://"
+os.environ["VOTEWHEN_DB_URL"] = "sqlite://"
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.db import Base, SessionLocal, engine
-from app.models import Option, Poll, Vote  # noqa: F401  (registrar tablas)
+from app.models import Ballot, Option, Poll, Vote  # noqa: F401  (register tables)
 from main import app
 
 
@@ -32,15 +33,27 @@ def client(db):
 
 @pytest.fixture
 def today():
-    from datetime import date
-
     return date.today()
 
 
-def make_poll(client, title="Quedada", weekdays=(5, 6), max_date="2026-12-15"):
+def make_poll(
+    client,
+    title="Hangout",
+    weekdays=(5, 6),
+    start_date=None,
+    end_date=None,
+):
+    today = date.today()
+    start_date = start_date or today.isoformat()
+    end_date = end_date or (today + timedelta(days=30)).isoformat()
     r = client.post(
         "/api/polls",
-        json={"title": title, "weekdays": list(weekdays), "max_date": max_date},
+        json={
+            "title": title,
+            "weekdays": list(weekdays),
+            "start_date": start_date,
+            "end_date": end_date,
+        },
     )
     assert r.status_code == 201, r.text
     return r.json()

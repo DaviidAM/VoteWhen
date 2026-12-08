@@ -1,7 +1,7 @@
-"""Engine, session factory y declarative base.
+"""Engine, session factory, declarative base, and lightweight migrations.
 
-La URL de la BD se puede forzar con la variable de entorno ``QUEDADAS_DB_URL``
-(los tests usan SQLite en memoria).
+The database URL can be overridden with the ``VOTEWHEN_DB_URL`` environment
+variable (the tests use an in-memory SQLite database).
 """
 
 import os
@@ -13,7 +13,7 @@ from sqlalchemy.pool import StaticPool
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-DEFAULT_DATA_DIR = Path.home() / ".data" / "quedadas"
+DEFAULT_DATA_DIR = Path.home() / ".data" / "votewhen"
 
 
 class Base(DeclarativeBase):
@@ -21,7 +21,7 @@ class Base(DeclarativeBase):
 
 
 def _build_engine():
-    url = os.environ.get("QUEDADAS_DB_URL")
+    url = os.environ.get("VOTEWHEN_DB_URL")
     if url:
         if url in ("sqlite://", "sqlite:///:memory:"):
             return create_engine(
@@ -33,9 +33,9 @@ def _build_engine():
         if url.startswith("sqlite"):
             connect_args["timeout"] = 5
         return create_engine(url, connect_args=connect_args)
-    data_dir = Path(os.environ.get("QUEDADAS_DATA_DIR", DEFAULT_DATA_DIR))
+    data_dir = Path(os.environ.get("VOTEWHEN_DATA_DIR", DEFAULT_DATA_DIR))
     data_dir.mkdir(parents=True, exist_ok=True)
-    db_path = data_dir / "quedadas.db"
+    db_path = data_dir / "votewhen.db"
     return create_engine(
         f"sqlite:///{db_path}",
         connect_args={"check_same_thread": False, "timeout": 5},
@@ -44,6 +44,40 @@ def _build_engine():
 
 engine = _build_engine()
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+
+def migrate_schema(engine) -> None:
+    """Bring databases created by older versions up to the current schema."""
+    with engine.begin() as conn:
+        tables = {
+            row[0]
+            for row in conn.exec_driver_sql(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
+        if "polls" not in tables:
+            return
+
+        columns = {
+            row[1] for row in conn.exec_driver_sql("PRAGMA table_info(polls)").fetchall()
+        }
+        if "start_date" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE polls ADD COLUMN start_date VARCHAR(10) NOT NULL DEFAULT ''"
+            )
+            conn.exec_driver_sql(
+                "UPDATE polls SET start_date = COALESCE("
+                "(SELECT MIN(date) FROM options WHERE options.poll_id = polls.id), "
+                "substr(created_at, 1, 10))"
+            )
+        if "end_date" not in columns and "max_date" in columns:
+            conn.exec_driver_sql("ALTER TABLE polls RENAME COLUMN max_date TO end_date")
+
+        if "ballots" in tables:
+            conn.exec_driver_sql(
+                "INSERT OR IGNORE INTO ballots (poll_id, voter, created_at) "
+                "SELECT poll_id, voter, MIN(created_at) FROM votes GROUP BY poll_id, voter"
+            )
 
 
 def get_db():

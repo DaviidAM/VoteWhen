@@ -1,40 +1,65 @@
 {% extends "base.html" %}
-{% block title %}{{ poll.title }} — Quedadas{% endblock %}
+{% block title %}{{ poll.title }} — VoteWhen{% endblock %}
 
 {% block content %}
-<section class="card" data-poll-id="{{ poll.id }}">
-  <h1 id="poll-title">{{ poll.title }}</h1>
-  <p class="muted">Tus respuestas se guardan con tu nombre (sin distinguir mayúsculas: "Ana" y "ana" son la misma persona).</p>
+<section class="card poll-card" data-poll-id="{{ poll.id }}">
+  <header class="poll-header">
+    <div class="poll-header__copy">
+      <span class="eyebrow">Date poll</span>
+      <h1 id="poll-title">{{ poll.title }}</h1>
+      <p class="poll-meta">
+        <span>{{ start_label }} – {{ end_label }}</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>{{ weekday_labels | join(", ") }}</span>
+      </p>
+    </div>
+    <button type="button" class="btn btn--ghost" id="copy-poll-link">Copy link</button>
+  </header>
+
+  <p class="muted poll-intro">
+    Your name is your identity. Each name can submit one ballot, and results
+    update live for everyone viewing this poll.
+  </p>
 
   <div id="name-step" class="name-step">
+    <div>
+      <h2>Join the poll</h2>
+      <p class="muted">Enter your name to see the dates and cast your vote.</p>
+    </div>
     <label class="field">
-      <span class="label">¿Cómo te llamas?</span>
+      <span class="label">Your name</span>
       <input type="text" id="voter-name" name="voter" maxlength="80"
-             placeholder="Tu nombre" autocomplete="off">
+             placeholder="e.g. Ana" autocomplete="name">
     </label>
-    <button type="button" class="btn primary" id="name-continue">Continuar</button>
-    <p id="name-error" class="error hidden"></p>
+    <button type="button" class="btn btn--primary" id="name-continue">Continue</button>
+    <p id="name-error" class="error hidden" role="alert"></p>
   </div>
 
   <div id="voting-step" class="hidden">
-    <p class="muted">Votando como <strong id="current-voter"></strong>
-      <button type="button" class="linkbtn" id="change-name">cambiar</button>
-    </p>
+    <div class="voting-toolbar">
+      <p class="muted voting-as">
+        Voting as <strong id="current-voter"></strong>
+        <button type="button" class="linkbtn" id="change-name">change</button>
+      </p>
+      <div class="live-meta">
+        <span class="live" id="live-indicator">
+          <span class="live__dot" aria-hidden="true"></span> Live
+        </span>
+        <span class="dot" aria-hidden="true"></span>
+        <span class="muted"><span id="total-voters">0</span> participants</span>
+      </div>
+    </div>
+
+    <p class="muted options-hint">Emoji = voter · open “Who voted?” for full names.</p>
+
+    <div id="vote-notice" class="notice hidden" role="status"></div>
 
     <div id="options-list" class="options"></div>
 
     <div class="actions">
-      <button type="button" class="btn primary" id="submit-vote">Enviar mi voto</button>
-      <button type="button" class="btn ghost" id="edit-vote">Cambiar mis respuestas</button>
-      <button type="button" class="btn danger" id="delete-vote">Quitar mi voto</button>
+      <button type="button" class="btn btn--primary" id="submit-vote">Submit my vote</button>
+      <p id="vote-status" class="muted" role="status" aria-live="polite"></p>
     </div>
-    <p id="vote-status" class="muted"></p>
   </div>
-
-  <section class="results hidden" id="results-section">
-    <h2>Resultados</h2>
-    <p class="muted"><span id="total-voters">0</span> participantes</p>
-    <div id="results-list"></div>
-  </section>
 </section>
 {% endblock %}

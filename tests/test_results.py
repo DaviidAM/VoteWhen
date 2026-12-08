@@ -1,10 +1,10 @@
-"""Tarea 5 — GET /api/polls/{id}/results."""
+"""GET /api/polls/{id}/results."""
 
 import pytest
 
 
 @pytest.fixture
-def con_votos(client, poll, options):
+def with_votes(client, poll, options):
     client.post(
         f"/api/polls/{poll['id']}/vote",
         json={"voter": "Beto", "option_ids": [options[0], options[1]]},
@@ -15,15 +15,16 @@ def con_votos(client, poll, options):
     return poll, options
 
 
-def test_results_estructura(client, poll):
+def test_results_structure(client, poll):
     r = client.get(f"/api/polls/{poll['id']}/results")
     assert r.status_code == 200
     data = r.json()
     assert set(data) == {"poll", "options", "total_voters"}
     assert data["poll"]["id"] == poll["id"]
-    assert data["poll"]["title"] == "Quedada"
+    assert data["poll"]["title"] == "Hangout"
     assert data["poll"]["weekdays"] == [5, 6]
-    assert data["poll"]["max_date"] == "2026-12-15"
+    assert data["poll"]["start_date"] == poll["start_date"]
+    assert data["poll"]["end_date"] == poll["end_date"]
     assert data["total_voters"] == 0
     opt = data["options"][0]
     assert set(opt) == {"id", "date", "label", "votes", "names"}
@@ -31,8 +32,8 @@ def test_results_estructura(client, poll):
     assert opt["names"] == []
 
 
-def test_results_votos_y_nombres(client, con_votos):
-    poll, options = con_votos
+def test_results_votes_and_names(client, with_votes):
+    poll, options = with_votes
     data = client.get(f"/api/polls/{poll['id']}/results").json()
     opts = {o["id"]: o for o in data["options"]}
     assert opts[options[0]]["votes"] == 2
@@ -42,18 +43,18 @@ def test_results_votos_y_nombres(client, con_votos):
     assert data["total_voters"] == 2
 
 
-def test_results_labels_en_espanol(client, poll):
+def test_results_labels_in_english(client, poll):
     data = client.get(f"/api/polls/{poll['id']}/results").json()
     label = data["options"][0]["label"]
-    assert label.split(" ")[0] in {"Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"}
+    assert label.split(" ")[0] in {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
 
 
-def test_results_encuesta_inexistente(client):
+def test_results_missing_poll(client):
     r = client.get("/api/polls/xxxxxxx/results")
     assert r.status_code == 404
 
 
-def test_results_ordenado_por_fecha(client, poll):
+def test_results_sorted_by_date(client, poll):
     data = client.get(f"/api/polls/{poll['id']}/results").json()
-    fechas = [o["date"] for o in data["options"]]
-    assert fechas == sorted(fechas)
+    dates = [o["date"] for o in data["options"]]
+    assert dates == sorted(dates)

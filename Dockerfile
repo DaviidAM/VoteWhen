@@ -7,9 +7,9 @@ RUN pip install --no-cache-dir fastapi "uvicorn[standard]" sqlalchemy jinja2 pyt
 
 COPY . .
 
-ENV QUEDADAS_HOST=0.0.0.0 \
-    QUEDADAS_PORT=8520 \
-    QUEDADAS_DATA_DIR=/root/.data/quedadas
+ENV VOTEWHEN_HOST=0.0.0.0 \
+    VOTEWHEN_PORT=8520 \
+    VOTEWHEN_DATA_DIR=/root/.data/votewhen
 
 EXPOSE 8520
 

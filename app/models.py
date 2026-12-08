@@ -1,4 +1,4 @@
-"""Modelos de la app: Poll, Option, Vote."""
+"""App models: Poll, Option, Vote, Ballot."""
 
 from sqlalchemy import Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -12,7 +12,8 @@ class Poll(Base):
     id: Mapped[str] = mapped_column(String(10), primary_key=True)
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     weekdays: Mapped[str] = mapped_column(String(20), nullable=False)
-    max_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    start_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    end_date: Mapped[str] = mapped_column(String(10), nullable=False)
     created_at: Mapped[str] = mapped_column(String(30), nullable=False)
 
 
@@ -35,5 +36,17 @@ class Vote(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     poll_id: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
     option_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    voter: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    created_at: Mapped[str] = mapped_column(String(30), nullable=False)
+
+
+class Ballot(Base):
+    """One ballot per voter name per poll. Enforces one vote per name."""
+
+    __tablename__ = "ballots"
+    __table_args__ = (UniqueConstraint("poll_id", "voter", name="uq_ballot_poll_voter"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    poll_id: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
     voter: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     created_at: Mapped[str] = mapped_column(String(30), nullable=False)

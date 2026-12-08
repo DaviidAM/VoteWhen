@@ -1,55 +1,124 @@
 {% extends "base.html" %}
-{% block title %}Quedadas — ¿qué día quedamos?{% endblock %}
+{% block title %}VoteWhen — Find the best day{% endblock %}
 
 {% block content %}
-<section class="card">
-  <h1>¿Qué día quedamos?</h1>
-  <p class="muted">Crea una encuesta, comparte el link y que elija el día.</p>
-
-  <form id="create-form" class="form" autocomplete="off">
-    <label class="field">
-      <span class="label">Título de la encuesta</span>
-      <input type="text" id="title" name="title" maxlength="120"
-             placeholder="Quedada de la semana que viene" required>
-    </label>
-
-    <fieldset class="field">
-      <legend class="label">Días de la semana</legend>
-      <div class="weekdays" id="weekdays">
-        {% for d in [("Lun",0),("Mar",1),("Mié",2),("Jue",3),("Vie",4),("Sáb",5),("Dom",6)] %}
-        <label class="day">
-          <input type="checkbox" name="weekdays" value="{{ d[1] }}"
-                 {% if d[1] < 5 %}checked{% endif %}>
-          <span>{{ d[0] }}</span>
-        </label>
-        {% endfor %}
-      </div>
-    </fieldset>
-
-    <label class="field">
-      <span class="label">Fecha máxima</span>
-      <input type="date" id="max_date" name="max_date" value="{{ default_max_date }}" required>
-    </label>
-
-    <div class="presets">
-      <button type="button" class="btn ghost" data-months="1">1 mes</button>
-      <button type="button" class="btn ghost" data-months="3">3 meses</button>
-      <button type="button" class="btn ghost" data-months="6">6 meses</button>
-    </div>
-
-    <button type="submit" class="btn primary">Crear encuesta</button>
-  </form>
-
-  <div id="create-result" class="result hidden">
-    <h2>¡Encuesta creada!</h2>
-    <p class="muted">Comparte este link con tus amigos:</p>
-    <div class="linkrow">
-      <input type="text" id="share-link" readonly>
-      <button type="button" class="btn" id="copy-link">Copiar link</button>
-    </div>
-    <p class="muted" id="create-meta"></p>
+<section class="hero">
+  <div class="hero__copy">
+    <span class="eyebrow">Date polling, simplified</span>
+    <h1>Find the day that works for everyone.</h1>
+    <p class="lead">
+      Create a poll in seconds, share one link, and let everyone mark the days
+      they can make. Results update live — no accounts and no group-chat chaos.
+    </p>
   </div>
-
-  <p id="create-error" class="error hidden"></p>
+  <div class="hero__panel" aria-hidden="true">
+    <div class="stat">
+      <span class="stat__value">1 link</span>
+      <span class="stat__label">to share</span>
+    </div>
+    <div class="stat">
+      <span class="stat__value">Live</span>
+      <span class="stat__label">results</span>
+    </div>
+    <div class="stat">
+      <span class="stat__value">No login</span>
+      <span class="stat__label">required</span>
+    </div>
+  </div>
 </section>
+
+<div class="layout">
+  <section class="card card--form">
+    <div class="card__header">
+      <h2>Create a poll</h2>
+      <p class="muted">Pick a date range and the weekdays that work for the group.</p>
+    </div>
+
+    <form id="create-form" class="form" autocomplete="off">
+      <label class="field">
+        <span class="label">Poll title</span>
+        <input type="text" id="title" name="title" maxlength="120"
+               placeholder="Weekend plans with friends" required>
+      </label>
+
+      <fieldset class="field">
+        <legend class="label">Days of the week</legend>
+        <div class="weekdays" id="weekdays">
+          {% for d in [("Mon",0),("Tue",1),("Wed",2),("Thu",3),("Fri",4),("Sat",5),("Sun",6)] %}
+          <label class="day">
+            <input type="checkbox" name="weekdays" value="{{ d[1] }}"
+                   {% if d[1] < 5 %}checked{% endif %}>
+            <span>{{ d[0] }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <div class="field-row">
+        <label class="field">
+          <span class="label">Start date</span>
+          <input type="date" id="start_date" name="start_date" value="{{ default_start_date }}" required>
+        </label>
+        <label class="field">
+          <span class="label">End date</span>
+          <input type="date" id="end_date" name="end_date" value="{{ default_end_date }}" required>
+        </label>
+      </div>
+
+      <div class="presets" aria-label="End date presets">
+        <button type="button" class="btn btn--ghost btn--sm" data-months="1">1 month</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-months="3">3 months</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-months="6">6 months</button>
+      </div>
+
+      <button type="submit" class="btn btn--primary btn--block">Create poll</button>
+    </form>
+
+    <div id="create-result" class="result hidden">
+      <div class="result__header">
+        <h3>Poll created</h3>
+        <span class="pill pill--success">Ready to share</span>
+      </div>
+      <p class="muted">Send this link to everyone who should vote:</p>
+      <div class="linkrow">
+        <input type="text" id="share-link" readonly aria-label="Shareable poll link">
+        <button type="button" class="btn btn--primary" id="copy-link">Copy link</button>
+      </div>
+      <p class="muted" id="create-meta"></p>
+    </div>
+
+    <p id="create-error" class="error hidden" role="alert"></p>
+  </section>
+
+  <aside class="card card--aside">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li>
+        <span class="step__num">1</span>
+        <div>
+          <strong>Create the poll</strong>
+          <p class="muted">Choose the date range and the weekdays you want to include.</p>
+        </div>
+      </li>
+      <li>
+        <span class="step__num">2</span>
+        <div>
+          <strong>Share one link</strong>
+          <p class="muted">Everyone opens the same URL and enters their name.</p>
+        </div>
+      </li>
+      <li>
+        <span class="step__num">3</span>
+        <div>
+          <strong>Watch the results</strong>
+          <p class="muted">Vote counts update live. Hover an emoji to see who it belongs to.</p>
+        </div>
+      </li>
+    </ol>
+    <div class="aside-note">
+      <strong>One vote per name.</strong>
+      <p class="muted">Each name can submit a single ballot, so the results stay fair.</p>
+    </div>
+  </aside>
+</div>
 {% endblock %}

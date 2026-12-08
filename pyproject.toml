@@ -1,7 +1,7 @@
 [project]
-name = "quedadas"
+name = "votewhen"
 version = "0.1.0"
-description = "App de poll de fechas: crear encuesta, votar y ver resultados"
+description = "Date poll app: create a poll, vote, and see results"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
@@ -30,5 +30,5 @@ target-version = "py311"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
-# `Depends(...)` en los defaults es el patron estandar de FastAPI.
+# `Depends(...)` in defaults is the standard FastAPI pattern.
 "app/routes/*.py" = ["B008"]

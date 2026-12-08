@@ -1,8 +1,8 @@
-"""Helpers compartidos por los tests."""
+"""Helpers shared by the tests."""
 
 
 def votes_by_option(db, poll_id):
-    """{option_id: [votantes]} para una encuesta."""
+    """{option_id: [voters]} for a poll."""
     from app.models import Vote
 
     out = {}

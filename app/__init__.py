@@ -1,1 +1,1 @@
-"""Quedadas — app de poll de fechas."""
+"""VoteWhen — date poll app."""

@@ -1,12 +1,12 @@
 services:
-  quedadas:
+  votewhen:
     build: .
-    container_name: quedadas
+    container_name: votewhen
     ports:
       - "8520:8520"
     volumes:
-      - quedadas_data:/root/.data/quedadas
+      - votewhen_data:/root/.data/votewhen
     restart: unless-stopped
 
 volumes:
-  quedadas_data:
+  votewhen_data:

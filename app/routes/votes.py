@@ -1,15 +1,16 @@
-"""Rutas de voto, edición de votos, borrado y resultados."""
+"""Vote and results routes."""
 
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import delete, select
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Poll, Vote
+from app.models import Ballot, Poll, Vote
 from app.routes.polls import get_poll_or_404, poll_options
-from app.schemas import DeleteVote, VoteCreate
+from app.schemas import VoteCreate
 
 router = APIRouter()
 
@@ -26,34 +27,32 @@ def _normalize(voter: str) -> str:
 def vote(poll_id: str, payload: VoteCreate, db: Session = Depends(get_db)):
     poll = db.get(Poll, poll_id)
     if poll is None:
-        raise HTTPException(404, "encuesta no encontrada")
+        raise HTTPException(404, "poll not found")
+
     voter = _normalize(payload.voter)
     if not voter:
-        raise HTTPException(422, "nombre obligatorio")
+        raise HTTPException(422, "name is required")
 
     option_ids = {int(o) for o in payload.option_ids}
     valid = {o.id for o in poll_options(db, poll_id)}
     if not option_ids <= valid:
-        raise HTTPException(422, "opción no pertenece a esta encuesta")
+        raise HTTPException(422, "option does not belong to this poll")
 
-    # Editar = upsert: se borran los votos del votante que ya no están marcados.
-    db.execute(delete(Vote).where(Vote.poll_id == poll_id, Vote.voter == voter))
-    for oid in sorted(option_ids):
-        db.add(Vote(poll_id=poll_id, option_id=oid, voter=voter, created_at=_now_iso()))
-    db.commit()
-    return {"ok": True}
+    existing = db.scalar(
+        select(Ballot.id).where(Ballot.poll_id == poll_id, Ballot.voter == voter).limit(1)
+    )
+    if existing is not None:
+        raise HTTPException(409, "this name has already voted in this poll")
 
+    try:
+        db.add(Ballot(poll_id=poll_id, voter=voter, created_at=_now_iso()))
+        for oid in sorted(option_ids):
+            db.add(Vote(poll_id=poll_id, option_id=oid, voter=voter, created_at=_now_iso()))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "this name has already voted in this poll") from None
 
-@router.post("/api/polls/{poll_id}/delete-vote")
-def delete_vote(poll_id: str, payload: DeleteVote, db: Session = Depends(get_db)):
-    poll = db.get(Poll, poll_id)
-    if poll is None:
-        raise HTTPException(404, "encuesta no encontrada")
-    voter = _normalize(payload.voter)
-    if not voter:
-        raise HTTPException(422, "nombre obligatorio")
-    db.execute(delete(Vote).where(Vote.poll_id == poll_id, Vote.voter == voter))
-    db.commit()
     return {"ok": True}
 
 
@@ -75,7 +74,8 @@ def results(poll_id: str, db: Session = Depends(get_db)):
             "id": poll.id,
             "title": poll.title,
             "weekdays": [int(w) for w in poll.weekdays.split(",") if w != ""],
-            "max_date": poll.max_date,
+            "start_date": poll.start_date,
+            "end_date": poll.end_date,
         },
         "options": [
             {
@@ -92,7 +92,7 @@ def results(poll_id: str, db: Session = Depends(get_db)):
 
 
 def voter_votes(db: Session, poll_id: str, voter: str) -> set[int]:
-    """IDs de opción votados por `voter` (el nombre se normaliza aquí)."""
+    """Option IDs voted by `voter` (the name is normalized here)."""
     stmt = select(Vote.option_id).where(
         Vote.poll_id == poll_id, Vote.voter == voter.strip().lower()
     )

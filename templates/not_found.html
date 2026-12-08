@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Encuesta no encontrada — Quedadas{% endblock %}
+{% block title %}Poll not found — VoteWhen{% endblock %}
 
 {% block content %}
-<section class="card">
-  <h1>No encontramos esa encuesta</h1>
-  <p class="muted">El enlace puede estar mal escrito o la encuesta puede haberse borrado.</p>
-  <a class="btn primary" href="/">Crear una encuesta nueva</a>
+<section class="card empty-state">
+  <span class="empty-state__icon" aria-hidden="true">404</span>
+  <h1>We couldn't find that poll</h1>
+  <p class="muted">The link may be misspelled, or the poll may have been deleted.</p>
+  <a class="btn btn--primary" href="/">Create a new poll</a>
 </section>
 {% endblock %}
